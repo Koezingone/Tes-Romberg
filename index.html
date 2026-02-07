@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Romberg Clinical Suite PRO</title>
+
+    <!-- MediaPipe -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/holistic/holistic.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        /* ================= THEME ================= */
+
+        :root {
+            --primary: #00c6ff;
+            --secondary: #0072ff;
+            --success: #00ff99;
+            --danger: #ff4757;
+            --glass: rgba(255, 255, 255, .08);
+            --border: rgba(255, 255, 255, .15);
+        }
+
+        * {
+            box-sizing: border-box
+        }
+
+        /* ================= BODY ================= */
+
+        body {
+            font-family: Inter, Segoe UI, sans-serif;
+            background: linear-gradient(135deg, #020617, #000428);
+            color: #f1f5f9;
+            margin: 0;
+            min-height: 100vh;
+        }
+
+        /* ================= CONTAINER ================= */
+
+        .container {
+            max-width: 1300px;
+            margin: auto;
+            padding: 25px;
+        }
+
+        /* ================= PANEL ================= */
+
+        .panel {
+            background: var(--glass);
+            backdrop-filter: blur(15px);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 15px 40px rgba(0, 0, 0, .4);
+            margin-bottom: 25px;
+        }
+
+        /* ================= HEADER ================= */
+
+        h1 {
+            font-size: 2.3rem;
+            margin-bottom: 10px;
+            background: linear-gradient(to right, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            color: transparent;
+        }
+
+        /* ================= SELECT ================= */
+
+        select {
+            width: 100%;
+            max-width: 350px;
+            padding: 12px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: rgba(0, 0, 0, .4);
+            color: white;
+            margin: 10px 0;
+        }
+
+        /* ================= STATUS ================= */
+
+        .status {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin: 15px 0;
+        }
+
+        .status-box {
+            background: rgba(0, 0, 0, .3);
+            padding: 10px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            text-align: center;
+        }
+
+        .status-title {
+            font-size: .8rem;
+            opacity: .7;
+        }
+
+        .status-val {
+            font-size: 1.3rem;
+            font-weight: 700;
+        }
+
+        /* ================= INSTRUCTION ================= */
+
+        .instruction {
+            background: rgba(255, 255, 255, .05);
+            border: 1px solid var(--border);
+            padding: 12px;
+            border-radius: 12px;
+            min-height: 55px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+        }
+
+        /* ================= TIMER ================= */
+
+        .timer {
+            font-size: 4rem;
+            font-family: monospace;
+            font-weight: 800;
+            color: var(--primary);
+            margin: 10px 0;
+        }
+
+        /* ================= BUTTON ================= */
+
+        .buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 15px;
+        }
+
+        button {
+            padding: 12px 26px;
+            border-radius: 12px;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            color: white;
+            font-size: 15px;
+            transition: .25s;
+        }
+
+        .start {
+            background: linear-gradient(135deg, #00ff99, #00cc88)
+        }
+
+        .closed {
+            background: linear-gradient(135deg, #00c6ff, #0072ff)
+        }
+
+        .stop {
+            background: linear-gradient(135deg, #ff6b6b, #ee5253)
+        }
+
+        button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, .4);
+        }
+
+        button:disabled {
+            opacity: .5;
+            cursor: not-allowed;
+        }
+
+        /* ================= DASHBOARD ================= */
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+            gap: 25px;
+        }
+
+        .card {
+            background: var(--glass);
+            backdrop-filter: blur(15px);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 15px;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, .35);
+        }
+
+        .card h3 {
+            color: #38bdf8;
+            margin-bottom: 10px;
+        }
+
+        canvas {
+            width: 100%;
+            border-radius: 14px;
+            border: 1px solid var(--border);
+        }
+
+        video {
+            display: none
+        }
+
+        /* ================= RESULT ================= */
+
+        #result {
+            background: rgba(0, 255, 180, .08);
+            border: 1px solid rgba(0, 255, 180, .3);
+            border-radius: 12px;
+            padding: 12px;
+            margin-top: 15px;
+            display: none;
+        }
+
+        /* ================= OVERLAY ================= */
+
+        #overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(231, 76, 60, .95);
+            z-index: 999;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* ================= RESPONSIVE ================= */
+
+        @media(max-width:768px) {
+            .dashboard {
+                grid-template-columns: 1fr
+            }
+
+            .timer {
+                font-size: 3rem
+            }
+
+            h1 {
+                font-size: 1.8rem
+            }
+        }
+
+        @media(max-width:600px) {
+            .buttons {
+                flex-direction: column
+            }
+
+            button {
+                width: 100%
+            }
+
+            .timer {
+                font-size: 2.5rem
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- FALL OVERLAY -->
+    <div id="overlay" onclick="resetAlarm()">
+        <h1>⚠️ JATUH TERDETEKSI</h1>
+        <p>Klik untuk reset</p>
+    </div>
+
+    <div class="container">
+
+        <!-- CONTROL PANEL -->
+
+        <div class="panel">
+
+            <h1>Romberg Clinical Suite PRO</h1>
+
+            <select id="mode" onchange="changeMode()">
+                <option value="standard">Standard</option>
+                <option value="tandem">Tandem</option>
+                <option value="oneleg">One Leg</option>
+            </select>
+
+            <div class="status">
+
+                <div class="status-box">
+                    <div class="status-title">Status Mata</div>
+                    <div id="eye" class="status-val">-</div>
+                </div>
+
+                <div class="status-box">
+                    <div class="status-title">Stabilitas</div>
+                    <div id="swayVal" class="status-val">0</div>
+                </div>
+
+                <div class="status-box">
+                    <div class="status-title">Waktu</div>
+                    <div id="timer" class="status-val">00</div>
+                </div>
+
+                <div class="status-box">
+                    <div class="status-title">Path Length</div>
+                    <div id="pathVal" class="status-val">0</div>
+                </div>
+
+            </div>
+
+            <div class="instruction" id="instr">
+                Pilih mode lalu mulai tes
+            </div>
+
+            <div class="timer" id="bigTimer">00</div>
+
+            <div class="buttons">
+
+                <button class="start" id="btnOpen" onclick="startTest('open')">
+                    Tes Mata Terbuka
+                </button>
+
+                <button class="closed" id="btnClosed" onclick="startTest('closed')" disabled>
+                    Tes Mata Tertutup
+                </button>
+
+                <button class="stop" onclick="resetAll()">Reset</button>
+
+            </div>
+
+            <div id="result">
+            
+                Skor Stabilitas: <b id="score">0</b><br>
+            
+                <div style="margin-top:10px">
+                    <b>Diagnosis:</b>
+                    <div id="diagnosisText"></div>
+                </div>
+            
+            </div>
+
+
+        </div>
+
+        <!-- DASHBOARD -->
+
+        <div class="dashboard">
+
+            <div class="card">
+                <h3>📷 Posture Tracking</h3>
+                <video id="video"></video>
+                <canvas id="canvas" width="480" height="360"></canvas>
+            </div>
+
+            <div class="card">
+                <h3>📈 Statokinesigram</h3>
+                <div style="height:300px">
+                    <canvas id="chart"></canvas>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <script>
+
+        /* ================= CONFIG ================= */
+
+        const TEST_TIME = 30;
+        const EYE_T = .012;
+        const FALL_T = .25;
+
+        /* ================= STATE ================= */
+
+        let state = "idle";
+        let phase = "";
+        let time = 0;
+        let base = { x: null, y: null, nose: null };
+
+        let totalPathLength = 0;
+        let prevPoint = { x: 0, y: 0 };
+
+        let alarm = false;
+        let diagnosisResult = "";
+        let interval = null;
+
+        /* ================= ELEMENT ================= */
+
+        const el = {
+            video: document.getElementById("video"),
+            canvas: document.getElementById("canvas"),
+            ctx: canvas.getContext("2d"),
+
+            mode: document.getElementById("mode"),
+
+            instr: document.getElementById("instr"),
+            eye: document.getElementById("eye"),
+            sway: document.getElementById("swayVal"),
+            timer: document.getElementById("timer"),
+            big: document.getElementById("bigTimer"),
+
+            btnOpen: document.getElementById("btnOpen"),
+            btnClosed: document.getElementById("btnClosed"),
+
+            score: document.getElementById("score"),
+            result: document.getElementById("result"),
+
+            overlay: document.getElementById("overlay")
+        };
+
+        /* ================= VOICE ================= */
+
+        function speak(t) {
+            speechSynthesis.cancel();
+            let u = new SpeechSynthesisUtterance(t);
+            u.lang = "id-ID";
+            speechSynthesis.speak(u);
+        }
+
+        /* ================= SCATTER CHART ================= */
+
+        const ctxChart = document.getElementById("chart").getContext("2d");
+
+        const swayChart = new Chart(ctxChart, {
+            type: "scatter",
+
+            data: {
+                datasets: [{
+                    data: [],
+                    backgroundColor: "rgba(231,76,60,.5)",
+                    borderColor: "rgba(231,76,60,1)",
+                    pointRadius: 3
+                }]
+            },
+
+            options: {
+                responsive: true,
+                animation: false,
+
+                scales: {
+                    x: { min: -100, max: 100, title: { display: true, text: "Deviasi X" } },
+                    y: { min: -100, max: 100, title: { display: true, text: "Deviasi Y" } }
+                },
+
+                plugins: {
+                    legend: { display: false },
+                    title: { display: true, text: "Statokinesigram" }
+                }
+            }
+
+        });
+
+        /* ================= MODE ================= */
+
+        function changeMode() {
+
+            let t = "";
+
+            if (el.mode.value === "standard") t = "Berdiri kaki rapat";
+            if (el.mode.value === "tandem") t = "Kaki segaris";
+            if (el.mode.value === "oneleg") t = "Berdiri satu kaki";
+
+            el.instr.innerText = t;
+            speak(t);
+        }
+
+        /* ================= START ================= */
+
+        function startTest(p) {
+
+            if (state !== "idle") return;
+
+            phase = p;
+            state = "prep";
+
+            el.btnOpen.disabled = true;
+            el.btnClosed.disabled = true;
+
+            base = { x: null, y: null, nose: null };
+
+            totalPathLength = 0;
+            prevPoint = { x: 0, y: 0 };
+
+            swayChart.data.datasets[0].data = [];
+            swayChart.update();
+
+            let txt = p === "open" ? "Buka mata" : "Tutup mata";
+
+            el.instr.innerText = "Persiapan... " + txt;
+            speak(txt + " mulai");
+
+            setTimeout(runTest, 3000);
+        }
+
+        function runTest() {
+
+            state = "run";
+            time = TEST_TIME;
+
+            interval = setInterval(() => {
+
+                time--;
+
+                el.timer.innerText = time;
+                el.big.innerText = time;
+
+                if (time <= 0) finish();
+
+            }, 1000);
+        }
+
+        /* ================= FINISH ================= */
+
+        function finish() {
+
+            clearInterval(interval);
+
+            state = "idle";
+
+            el.result.style.display = "block";
+            // AUTO DIAGNOSIS
+            const diag = autoDiagnosis();
+            document.getElementById("diagnosisText").innerHTML = diag;
+
+
+            speak("Tes selesai");
+
+            if (phase === "open") el.btnClosed.disabled = false;
+            else el.btnOpen.disabled = false;
+        }
+
+        /* ================= RESET ================= */
+
+        function resetAll() {
+            location.reload();
+        }
+
+        /* ================= FALL ================= */
+
+        function triggerFall() {
+
+            if (alarm) return;
+
+            alarm = true;
+            state = "fall";
+
+            clearInterval(interval);
+
+            el.overlay.style.display = "flex";
+
+            speak("Bahaya. Jatuh terdeteksi");
+        }
+
+        function resetAlarm() {
+            location.reload();
+        }
+
+        /* ================= MEDIAPIPE ================= */
+
+        function onResults(r) {
+
+            el.ctx.clearRect(0, 0, 480, 360);
+            el.ctx.drawImage(r.image, 0, 0, 480, 360);
+
+            /* FALL */
+
+            if (r.poseLandmarks) {
+
+                const nose = r.poseLandmarks[0];
+
+                if (state === "run" && base.nose === null)
+                    base.nose = nose.y;
+
+                if (state === "run" && base.nose !== null) {
+
+                    if (nose.y - base.nose > FALL_T) {
+                        triggerFall();
+                        return;
+                    }
+
+                }
+
+                drawConnectors(el.ctx, r.poseLandmarks, POSE_CONNECTIONS,
+                    { color: "#fff", lineWidth: 1 });
+            }
+
+            /* EYE */
+
+            if (r.faceLandmarks) {
+
+                const l1 = r.faceLandmarks[159];
+                const l2 = r.faceLandmarks[145];
+                const r1 = r.faceLandmarks[386];
+                const r2 = r.faceLandmarks[374];
+
+                let open = (Math.abs(l1.y - l2.y) + Math.abs(r1.y - r2.y)) / 2;
+
+                let isOpen = open > EYE_T;
+
+                el.eye.innerText = isOpen ? "TERBUKA" : "TERTUTUP";
+                el.eye.style.color = isOpen ? "#ff4757" : "#00ff99";
+
+                if (state === "run" && phase === "closed" && isOpen) {
+                    el.instr.innerText = "⚠️ JANGAN MENGINTIP";
+                    speak("Tutup mata");
+                }
+            }
+
+            /* ================= COP TRACK ================= */
+
+            if (state === "run" && r.poseLandmarks) {
+
+                const lS = r.poseLandmarks[11];
+                const rS = r.poseLandmarks[12];
+                const lH = r.poseLandmarks[23];
+                const rH = r.poseLandmarks[24];
+
+                let midX = (lS.x + rS.x + lH.x + rH.x) / 4;
+                let midY = (lS.y + rS.y + lH.y + rH.y) / 4;
+
+                if (base.x === null) {
+
+                    base.x = midX;
+                    base.y = midY;
+
+                    prevPoint = { x: 0, y: 0 };
+                    totalPathLength = 0;
+
+                    swayChart.data.datasets[0].data = [];
+                }
+
+                /* Deviasi */
+
+                let devX = (midX - base.x) * 1000;
+                let devY = (midY - base.y) * 1000;
+
+                /* Distance */
+
+                let dist = Math.sqrt(
+                    Math.pow(devX - prevPoint.x, 2) +
+                    Math.pow(devY - prevPoint.y, 2)
+                );
+
+                if (dist < 50) {
+
+                    totalPathLength += dist;
+
+                    prevPoint = { x: devX, y: devY };
+
+                    swayChart.data.datasets[0].data.push({
+                        x: devX,
+                        y: devY
+                    });
+
+                    if (swayChart.data.datasets[0].data.length > 500) {
+                        swayChart.data.datasets[0].data.shift();
+                    }
+
+                    if (swayChart.data.datasets[0].data.length % 3 === 0) {
+                        swayChart.update("none");
+                    }
+
+                }
+
+                /* UI */
+
+                el.sway.innerText = dist.toFixed(1);
+                document.getElementById("pathVal").innerText =
+                    Math.round(totalPathLength);
+            }
+
+        }
+
+        /* INIT MEDIAPIPE */
+
+        const holistic = new Holistic({
+            locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/holistic/${f}`
+        });
+
+        holistic.setOptions({
+            modelComplexity: 1,
+            smoothLandmarks: true,
+            minDetectionConfidence: .5,
+            minTrackingConfidence: .5,
+            refineFaceLandmarks: true
+        });
+
+        holistic.onResults(onResults);
+
+        const cam = new Camera(el.video, {
+            onFrame: async () => { await holistic.send({ image: el.video }) },
+            width: 480, height: 360
+        });
+
+        cam.start();
+
+        changeMode();
+
+        /* ================= AUTO DIAGNOSIS ================= */
+
+            function autoDiagnosis() {
+
+                const path = totalPathLength;
+                const points = swayChart.data.datasets[0].data;
+
+                if (points.length < 30) {
+                    return "Data tidak cukup untuk diagnosis.";
+                }
+
+                let xs = points.map(p => p.x);
+                let ys = points.map(p => p.y);
+
+                // Hitung range X dan Y
+                let rangeX = Math.max(...xs) - Math.min(...xs);
+                let rangeY = Math.max(...ys) - Math.min(...ys);
+
+                let diagnosis = "";
+                let risk = "";
+
+                /* ================= INTERPRETATION ================= */
+
+                // NORMAL
+                if (path < 200 && rangeX < 40 && rangeY < 40) {
+
+                    diagnosis = "Keseimbangan Normal";
+                    risk = "Rendah";
+
+                }
+
+                // VESTIBULAR
+                else if (rangeX > rangeY * 1.5 && rangeX > 60) {
+
+                    diagnosis = "Kemungkinan Gangguan Vestibular (Telinga Dalam)";
+                    risk = "Sedang";
+
+                }
+
+                // CEREBELLAR / PROPRIO
+                else if (rangeY > rangeX * 1.5 && rangeY > 60) {
+
+                    diagnosis = "Kemungkinan Gangguan Proprioseptif / Cerebellar";
+                    risk = "Sedang";
+
+                }
+
+                // GENERAL INSTABILITY
+                else if (path > 400) {
+
+                    diagnosis = "Instabilitas Postural Berat";
+                    risk = "Tinggi";
+
+                }
+
+                // BORDERLINE
+                else {
+
+                    diagnosis = "Stabilitas Borderline / Perlu Evaluasi Lanjut";
+                    risk = "Sedang";
+
+                }
+
+                return `
+                <span style="color:#00ff99">Status:</span> ${diagnosis}<br>
+                <span style="color:#00c6ff">Risiko:</span> ${risk}<br>
+                <span style="font-size:0.9rem;opacity:0.7">
+                Rekomendasi: Konsultasi klinis lanjutan jika perlu
+                </span>
+                `;
+            }
+
+
+    </script>
+</body>
+
+</html>
